@@ -1,0 +1,23 @@
+@'
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Mini Tigrinho</title>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <main class="app">
+    <h1>🐯 Mini Tigrinho</h1>
+    <div class="grid" id="grid"></div>
+    <div class="info">Saldo: <strong id="saldo">1000</strong> | Aposta: <strong id="aposta">50</strong></div>
+    <p id="mensagem">Clique em GIRAR</p>
+    <button type="button" id="btnMenos">-50</button>
+    <button type="button" id="btnMais">+50</button>
+    <button type="button" id="btnGirar">GIRAR</button>
+    <button type="button" id="btnReset">Recarregar</button>
+  </main>
+  <script src="./js/app.js"></script>
+</body>
+</html>
+'@ | Set-Content .\index.html -Encoding UTF8; Start-Process .\index.html
