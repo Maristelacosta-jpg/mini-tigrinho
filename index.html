@@ -1,1 +1,214 @@
-<h1>Teste OK</h1>
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Tigrinho (Fictício)</title>
+  <style>
+    :root {
+      --bg: #140f1d;
+      --card: #221833;
+      --accent: #ffb703;
+      --win: #2ec4b6;
+      --text: #f8f9fa;
+    }
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      background: radial-gradient(circle at top, #311d52, var(--bg));
+      color: var(--text); padding: 16px;
+    }
+    .app {
+      width: 100%; max-width: 440px; background: var(--card);
+      border: 1px solid #3d2c5c; border-radius: 16px; padding: 20px;
+      box-shadow: 0 18px 40px rgba(0,0,0,.45);
+    }
+    h1 { margin: 0 0 4px; font-size: 1.5rem; text-align: center; }
+    .aviso { text-align: center; font-size: .8rem; opacity: .75; margin-bottom: 14px; }
+    .grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      background: #130c20; padding: 10px; border-radius: 12px;
+    }
+    .cell {
+      aspect-ratio: 1; display: grid; place-items: center; font-size: 2rem;
+      background: #281d3d; border-radius: 10px; border: 2px solid transparent;
+    }
+    .cell.win { border-color: var(--win); background: rgba(46,196,182,.18); }
+    .info {
+      display: flex; justify-content: space-between; margin: 14px 0 8px;
+      font-size: .95rem;
+    }
+    #mensagem { text-align: center; min-height: 1.4em; margin: 6px 0 12px; color: var(--accent); font-weight: 600; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    button {
+      border: 0; border-radius: 8px; padding: 10px 14px; cursor: pointer;
+      font-weight: 700; background: #3b2a5a; color: var(--text);
+    }
+    button.primary { background: var(--accent); color: #1b1200; }
+    .toggles { display: flex; gap: 12px; justify-content: center; margin-top: 12px; font-size: .85rem; }
+    .historico { margin-top: 14px; font-size: .82rem; background: #160e26; border-radius: 10px; padding: 10px; }
+    .historico ul { margin: 6px 0 0; padding-left: 18px; }
+    .export { display: flex; gap: 8px; margin-top: 10px; }
+    .export button { flex: 1; padding: 8px; font-size: .8rem; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>🐯 Mini Tigrinho</h1>
+    <div class="aviso">Simulador com moedas fictícias (sem dinheiro real)</div>
+    <div class="grid" id="grid"></div>
+    <div class="info">
+      <span>Saldo: <strong id="saldo">1000</strong></span>
+      <span>Aposta: <strong id="aposta">50</strong></span>
+    </div>
+    <p id="mensagem">Clique em GIRAR ou aperte Espaço</p>
+    <div class="controls">
+      <button type="button" id="btnMenos">-50</button>
+      <button type="button" id="btnMais">+50</button>
+      <button type="button" class="primary" id="btnGirar">GIRAR</button>
+      <button type="button" id="btnReset">Recarregar</button>
+    </div>
+    <div class="toggles">
+      <label><input type="checkbox" id="chkTurbo" /> Modo Turbo</label>
+      <label><input type="checkbox" id="chkSom" checked /> Som</label>
+    </div>
+    <div class="historico">
+      <strong>Últimos giros</strong>
+      <ul id="listaHistorico"></ul>
+      <div class="export">
+        <button type="button" id="btnCopiar">Copiar resumo</button>
+        <button type="button" id="btnBaixar">Baixar .txt</button>
+        <button type="button" id="btnLimpar">Limpar</button>
+      </div>
+    </div>
+  </main>
+  <script>
+    const SIMBOLOS = ["🍊", "🍋", "🔔", "💎", "🐯"];
+    const LINHAS = [
+      [0,1,2], [3,4,5], [6,7,8],
+      [0,4,8], [2,4,6]
+    ];
+    const KEY_HIST = "mini_tigrinho_hist_v1";
+    let saldo = 1000, aposta = 50, girando = false;
+    let historico = JSON.parse(localStorage.getItem(KEY_HIST) || "[]");
+
+    const gridEl = document.getElementById("grid");
+    const saldoEl = document.getElementById("saldo");
+    const apostaEl = document.getElementById("aposta");
+    const msgEl = document.getElementById("mensagem");
+    const histEl = document.getElementById("listaHistorico");
+    const chkTurbo = document.getElementById("chkTurbo");
+    const chkSom = document.getElementById("chkSom");
+
+    function beep(freq = 520, dur = 0.08) {
+      if (!chkSom.checked) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = 0.06;
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + dur);
+      } catch {}
+    }
+
+    function renderGrid(vals = Array(9).fill("🐯"), winCells = []) {
+      gridEl.innerHTML = "";
+      vals.forEach((s, i) => {
+        const d = document.createElement("div");
+        d.className = "cell" + (winCells.includes(i) ? " win" : "");
+        d.textContent = s;
+        gridEl.appendChild(d);
+      });
+    }
+
+    function renderHistorico() {
+      histEl.innerHTML = historico.slice(0, 5).map(h => `<li>${h}</li>`).join("") || "<li>Nenhum giro ainda</li>";
+      localStorage.setItem(KEY_HIST, JSON.stringify(historico.slice(0, 5)));
+    }
+
+    function atualizarHUD() {
+      saldoEl.textContent = saldo;
+      apostaEl.textContent = aposta;
+    }
+
+    function resumoTexto() {
+      return `Saldo: ${saldo} | Aposta: ${aposta}\nÚltimos giros:\n` + (historico.join("\n") || "Nenhum");
+    }
+
+    async function girar() {
+      if (girando) return;
+      if (saldo < aposta) {
+        msgEl.textContent = "Saldo insuficiente. Clique em Recarregar.";
+        return;
+      }
+      girando = true;
+      saldo -= aposta;
+      atualizarHUD();
+      beep(380, 0.06);
+
+      const passos = chkTurbo.checked ? 3 : 8;
+      const delay = chkTurbo.checked ? 45 : 90;
+      let finalVals = [];
+      for (let p = 0; p < passos; p++) {
+        finalVals = Array.from({ length: 9 }, () => SIMBOLOS[Math.floor(Math.random() * SIMBOLOS.length)]);
+        renderGrid(finalVals);
+        await new Promise(r => setTimeout(r, delay));
+      }
+
+      const winCells = new Set();
+      let linhasGanhas = 0;
+      for (const linha of LINHAS) {
+        const [a, b, c] = linha;
+        if (finalVals[a] === finalVals[b] && finalVals[b] === finalVals[c]) {
+          linhasGanhas++;
+          linha.forEach(idx => winCells.add(idx));
+        }
+      }
+
+      let premio = 0;
+      if (linhasGanhas > 0) {
+        premio = aposta * 3 * linhasGanhas;
+        saldo += premio;
+        msgEl.textContent = `Ganhou +${premio} em ${linhasGanhas} linha(s)!`;
+        beep(780, 0.18);
+      } else {
+        msgEl.textContent = "Sem linha premiada desta vez.";
+      }
+
+      renderGrid(finalVals, [...winCells]);
+      atualizarHUD();
+      historico.unshift(`${finalVals.slice(0,3).join("")} | Aposta ${aposta} | ${premio ? "+" + premio : "-" + aposta}`);
+      historico = historico.slice(0, 5);
+      renderHistorico();
+      girando = false;
+    }
+
+    document.getElementById("btnMenos").onclick = () => { aposta = Math.max(50, aposta - 50); atualizarHUD(); };
+    document.getElementById("btnMais").onclick = () => { aposta = Math.min(500, aposta + 50); atualizarHUD(); };
+    document.getElementById("btnGirar").onclick = girar;
+    document.getElementById("btnReset").onclick = () => { saldo = 1000; msgEl.textContent = "Saldo recarregado para 1000."; atualizarHUD(); };
+    document.getElementById("btnLimpar").onclick = () => { historico = []; renderHistorico(); };
+    document.getElementById("btnCopiar").onclick = () => navigator.clipboard?.writeText(resumoTexto());
+    document.getElementById("btnBaixar").onclick = () => {
+      const blob = new Blob([resumoTexto()], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "mini-tigrinho-resumo.txt";
+      a.click();
+    };
+    document.addEventListener("keydown", e => {
+      if (e.code === "Space" && document.activeElement.tagName !== "BUTTON") {
+        e.preventDefault();
+        girar();
+      }
+    });
+
+    renderGrid();
+    renderHistorico();
+    atualizarHUD();
+  </script>
+</body>
+</html>
